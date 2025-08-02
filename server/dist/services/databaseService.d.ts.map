@@ -1,0 +1,1 @@
+{"version":3,"file":"databaseService.d.ts","sourceRoot":"","sources":["../../src/services/databaseService.ts"],"names":[],"mappings":"AAAA,OAAa,EAAE,IAAI,EAAE,MAAM,MAAM,CAAC;AASlC,qBAAa,eAAe;IAC1B,OAAO,CAAC,MAAM,CAAC,QAAQ,CAAkB;IACzC,OAAO,CAAC,EAAE,CAAO;IAEjB,OAAO;WAsBO,WAAW,IAAI,IAAI;WAOb,UAAU,IAAI,OAAO,CAAC,IAAI,CAAC;WAuB3B,KAAK,IAAI,OAAO,CAAC,IAAI,CAAC;CAM3C"}
