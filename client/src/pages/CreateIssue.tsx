@@ -27,17 +27,12 @@ interface CreateIssueFormData {
 }
 
 const ISSUE_CATEGORIES = [
-  { value: 'road_maintenance', label: 'Road Maintenance', icon: '🛣️' },
+  { value: 'roads', label: 'Road Maintenance', icon: '🛣️' },
   { value: 'lighting', label: 'Street Lighting', icon: '💡' },
-  { value: 'sanitation', label: 'Sanitation & Waste', icon: '🗑️' },
+  { value: 'cleanliness', label: 'Sanitation & Waste', icon: '🗑️' },
   { value: 'water_supply', label: 'Water Supply', icon: '💧' },
   { value: 'public_safety', label: 'Public Safety', icon: '🚨' },
-  { value: 'park_maintenance', label: 'Parks & Recreation', icon: '🌳' },
-  { value: 'traffic', label: 'Traffic & Transportation', icon: '🚦' },
-  { value: 'noise_pollution', label: 'Noise Pollution', icon: '🔊' },
-  { value: 'vandalism', label: 'Vandalism', icon: '🎨' },
-  { value: 'accessibility', label: 'Accessibility', icon: '♿' },
-  { value: 'other', label: 'Other', icon: '📝' }
+  { value: 'obstructions', label: 'Parks & Recreation', icon: '🌳' },
 ];
 
 const CreateIssue: React.FC = () => {
@@ -182,12 +177,43 @@ const CreateIssue: React.FC = () => {
     setIsLoading(true);
     
     try {
-      // Simulate API call - replace with actual endpoint
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      // Get auth token from localStorage
+      const token = localStorage.getItem('token');
+      const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:3001/api';
+      
+      // Prepare the request data
+      const requestData = {
+        title: formData.title,
+        description: formData.description,
+        category: formData.category,
+        priority: formData.priority,
+        latitude: formData.latitude,
+        longitude: formData.longitude,
+        address: formData.address,
+        images: formData.images.map(file => file.name), // For now, just use filenames
+        is_anonymous: formData.is_anonymous
+      };
+
+      // Make API call to create issue
+      const response = await fetch(`${API_BASE_URL}/issues`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token && { 'Authorization': `Bearer ${token}` })
+        },
+        body: JSON.stringify(requestData)
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || 'Failed to create issue');
+      }
       
       toast.success('Issue reported successfully! 🎉');
       navigate('/dashboard');
     } catch (error: any) {
+      console.error('Issue creation error:', error);
       toast.error(error.message || 'Failed to report issue. Please try again.');
     } finally {
       setIsLoading(false);
