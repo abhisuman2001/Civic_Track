@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { DatabaseService } from '../services/databaseService';
+import { SocketService } from '../services/socketService';
 import { authenticateToken, requireRole } from '../middleware/auth';
 
 const router = Router();
@@ -261,6 +262,15 @@ router.put('/issues/:id/status', async (req: Request, res: Response) => {
       .leftJoin('categories', 'issues.category_id', 'categories.id')
       .where('issues.id', id)
       .first();
+
+    // Emit real-time update to connected clients
+    try {
+      const socketService = SocketService.getInstance();
+      socketService.emitIssueUpdate(updatedIssue);
+    } catch (socketError) {
+      console.error('Socket emission error:', socketError);
+      // Don't fail the request if socket fails
+    }
 
     return res.json({
       status: 'success',

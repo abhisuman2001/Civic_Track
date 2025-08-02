@@ -67,6 +67,10 @@ class SocketService {
         this.io.emit('comment:new', comment);
         console.log(`📢 Emitted new comment: ${comment.id}`);
     }
+    emitVoteUpdate(voteData) {
+        this.io.emit('vote:updated', voteData);
+        console.log(`📢 Emitted vote update for issue: ${voteData.issue_id}`);
+    }
     emitNotificationToUser(userId, notification) {
         this.io.to(`user:${userId}`).emit('notification:new', notification);
         console.log(`📢 Emitted notification to user ${userId}: ${notification.id}`);

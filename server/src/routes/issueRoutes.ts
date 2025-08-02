@@ -6,11 +6,37 @@ import Joi from 'joi';
 
 const router = Router();
 
+/**
+ * GET /api/issues/categories
+ * Get all available categories
+ */
+router.get('/categories', async (req: Request, res: Response) => {
+  try {
+    const db = DatabaseService.getInstance();
+    
+    const categories = await db('categories')
+      .select('id', 'name', 'description', 'color', 'icon')
+      .where('is_active', true)
+      .orderBy('name');
+
+    return res.json({
+      status: 'success',
+      data: categories
+    });
+  } catch (error) {
+    console.error('Categories fetch error:', error);
+    return res.status(500).json({
+      status: 'error',
+      message: 'Failed to fetch categories'
+    });
+  }
+});
+
 // Validation schemas
 const createIssueSchema = Joi.object({
   title: Joi.string().min(5).max(200).required(),
   description: Joi.string().min(10).max(2000).required(),
-  category: Joi.string().valid('infrastructure', 'environment', 'safety', 'transportation', 'utilities', 'other').required(),
+  category: Joi.string().required(), // Will validate against database categories
   latitude: Joi.number().min(-90).max(90).required(),
   longitude: Joi.number().min(-180).max(180).required(),
   address: Joi.string().min(5).max(500).required(),
@@ -212,24 +238,26 @@ router.post('/', authenticateOptionalToken, async (req: AuthenticatedRequest, re
     const issueData = value;
     const db = DatabaseService.getInstance();
 
-    // Map category names to IDs
-    const categoryMap: Record<string, number> = {
-      'roads': 1,
-      'lighting': 2,
-      'water_supply': 3,
-      'cleanliness': 4,
-      'public_safety': 5,
-      'obstructions': 6
-    };
-    
-    const categoryId = categoryMap[issueData.category] || 1;
+    // Find category by name
+    const category = await db('categories')
+      .select('id')
+      .where('name', issueData.category)
+      .where('is_active', true)
+      .first();
+
+    if (!category) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Invalid category specified'
+      });
+    }
 
     // Create issue
     const [issue] = await db('issues')
       .insert({
         title: issueData.title,
         description: issueData.description,
-        category_id: categoryId,
+        category_id: category.id,
         latitude: issueData.latitude,
         longitude: issueData.longitude,
         address: issueData.address,

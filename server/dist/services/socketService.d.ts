@@ -26,6 +26,7 @@ export declare class SocketService {
     emitIssueUpdate(issue: Issue): void;
     emitIssueResolution(issue: Issue): void;
     emitNewComment(comment: Comment): void;
+    emitVoteUpdate(voteData: any): void;
     emitNotificationToUser(userId: string, notification: Notification): void;
     emitNotificationToAdmins(notification: Notification): void;
     getIO(): Server;

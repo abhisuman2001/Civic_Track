@@ -16,6 +16,9 @@ const config_1 = __importDefault(require("./config"));
 const authRoutes_1 = __importDefault(require("./routes/authRoutes"));
 const issueRoutes_1 = __importDefault(require("./routes/issueRoutes"));
 const adminRoutes_1 = __importDefault(require("./routes/adminRoutes"));
+const userRoutes_1 = __importDefault(require("./routes/userRoutes"));
+const commentRoutes_1 = __importDefault(require("./routes/commentRoutes"));
+const voteRoutes_1 = __importDefault(require("./routes/voteRoutes"));
 class App {
     constructor() {
         this.app = (0, express_1.default)();
@@ -75,6 +78,9 @@ class App {
         this.app.use('/api/auth', authRoutes_1.default);
         this.app.use('/api/issues', issueRoutes_1.default);
         this.app.use('/api/admin', adminRoutes_1.default);
+        this.app.use('/api/user', userRoutes_1.default);
+        this.app.use('/api/comments', commentRoutes_1.default);
+        this.app.use('/api/votes', voteRoutes_1.default);
         this.app.use('/api/*', (req, res) => {
             res.status(404).json({
                 status: 'error',

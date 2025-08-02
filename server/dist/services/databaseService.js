@@ -10,6 +10,7 @@ const dotenv_1 = __importDefault(require("dotenv"));
 dotenv_1.default.config();
 class DatabaseService {
     constructor() {
+        const isDevelopment = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === undefined;
         this.db = (0, knex_1.default)({
             client: 'sqlite3',
             connection: {
@@ -17,12 +18,16 @@ class DatabaseService {
             },
             useNullAsDefault: true,
             migrations: {
-                directory: path_1.default.join(__dirname, '../database/migrations'),
-                extension: 'js'
+                directory: isDevelopment
+                    ? path_1.default.join(__dirname, '../database/migrations')
+                    : path_1.default.join(__dirname, '../database/migrations'),
+                extension: isDevelopment ? 'ts' : 'js'
             },
             seeds: {
-                directory: path_1.default.join(__dirname, '../database/seeds'),
-                extension: 'js'
+                directory: isDevelopment
+                    ? path_1.default.join(__dirname, '../database/seeds')
+                    : path_1.default.join(__dirname, '../database/seeds'),
+                extension: isDevelopment ? 'ts' : 'js'
             },
             pool: {
                 min: 0,

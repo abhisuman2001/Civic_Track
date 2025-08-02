@@ -1,6 +1,8 @@
 import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLocation } from '../contexts/LocationContext';
+import { useCategories } from '../hooks/useCategories';
+import LocationSearch from '../components/LocationSearch';
 import { 
   Upload, 
   X, 
@@ -26,17 +28,9 @@ interface CreateIssueFormData {
   is_anonymous: boolean;
 }
 
-const ISSUE_CATEGORIES = [
-  { value: 'roads', label: 'Road Maintenance', icon: '🛣️' },
-  { value: 'lighting', label: 'Street Lighting', icon: '💡' },
-  { value: 'cleanliness', label: 'Sanitation & Waste', icon: '🗑️' },
-  { value: 'water_supply', label: 'Water Supply', icon: '💧' },
-  { value: 'public_safety', label: 'Public Safety', icon: '🚨' },
-  { value: 'obstructions', label: 'Parks & Recreation', icon: '🌳' },
-];
-
 const CreateIssue: React.FC = () => {
   const { location, getCurrentLocation } = useLocation();
+  const { categories, isLoading: categoriesLoading } = useCategories();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -148,23 +142,39 @@ const CreateIssue: React.FC = () => {
         setFormData(prev => ({
           ...prev,
           latitude: currentLocation.latitude,
-          longitude: currentLocation.longitude
-        }));
-        
-        // Reverse geocoding to get address (mock implementation)
-        const mockAddress = `${currentLocation.latitude.toFixed(6)}, ${currentLocation.longitude.toFixed(6)}`;
-        setFormData(prev => ({
-          ...prev,
-          address: mockAddress
+          longitude: currentLocation.longitude,
+          address: currentLocation.address || `${currentLocation.latitude.toFixed(6)}, ${currentLocation.longitude.toFixed(6)}`
         }));
         
         toast.success('Location updated successfully!');
       }
-    } catch (error) {
-      toast.error('Failed to get current location');
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to get current location');
     } finally {
       setIsGettingLocation(false);
     }
+  };
+
+  const handleLocationSelect = (locationData: {
+    latitude: number;
+    longitude: number;
+    address: string;
+  }) => {
+    setFormData(prev => ({
+      ...prev,
+      latitude: locationData.latitude,
+      longitude: locationData.longitude,
+      address: locationData.address
+    }));
+    
+    // Clear location-related errors
+    setErrors(prev => {
+      const newErrors = { ...prev };
+      delete newErrors.address;
+      return newErrors;
+    });
+    
+    toast.success('Location set successfully!');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -177,12 +187,8 @@ const CreateIssue: React.FC = () => {
     setIsLoading(true);
     
     try {
-      // Get auth token from localStorage
-      const token = localStorage.getItem('token');
-      const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:3001/api';
-      
-      // Prepare the request data
-      const requestData = {
+      // Prepare form data for submission
+      const issueData = {
         title: formData.title,
         description: formData.description,
         category: formData.category,
@@ -190,30 +196,31 @@ const CreateIssue: React.FC = () => {
         latitude: formData.latitude,
         longitude: formData.longitude,
         address: formData.address,
-        images: formData.images.map(file => file.name), // For now, just use filenames
+        images: formData.images.map(file => file.name), // For now, just file names
         is_anonymous: formData.is_anonymous
       };
 
-      // Make API call to create issue
-      const response = await fetch(`${API_BASE_URL}/issues`, {
+      // Submit issue to API
+      const baseUrl = process.env.REACT_APP_API_URL || 'http://localhost:3001/api';
+      const response = await fetch(`${baseUrl}/issues`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(token && { 'Authorization': `Bearer ${token}` })
+          'Authorization': `Bearer ${localStorage.getItem('access_token')}`
         },
-        body: JSON.stringify(requestData)
+        body: JSON.stringify(issueData)
       });
 
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.message || 'Failed to create issue');
+        throw new Error(result.message || 'Failed to submit issue');
       }
-      
+
       toast.success('Issue reported successfully! 🎉');
       navigate('/dashboard');
     } catch (error: any) {
-      console.error('Issue creation error:', error);
+      console.error('Issue submission error:', error);
       toast.error(error.message || 'Failed to report issue. Please try again.');
     } finally {
       setIsLoading(false);
@@ -330,30 +337,37 @@ const CreateIssue: React.FC = () => {
                     Category *
                   </label>
                   <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                    {ISSUE_CATEGORIES.map((cat) => (
-                      <label
-                        key={cat.value}
-                        className={`relative flex items-center p-3 rounded-xl border-2 cursor-pointer transition-all duration-200 ${
-                          formData.category === cat.value
-                            ? 'border-blue-500 bg-blue-50'
-                            : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="category"
-                          value={cat.value}
-                          checked={formData.category === cat.value}
-                          onChange={handleChange}
-                          className="sr-only"
-                        />
-                        <span className="text-2xl mr-2">{cat.icon}</span>
-                        <span className="text-sm font-medium text-gray-900">{cat.label}</span>
-                        {formData.category === cat.value && (
-                          <CheckCircle className="absolute top-2 right-2 w-4 h-4 text-blue-600" />
-                        )}
-                      </label>
-                    ))}
+                    {categoriesLoading ? (
+                      <div className="col-span-full flex justify-center py-8">
+                        <Loader className="w-6 h-6 animate-spin text-blue-500" />
+                        <span className="ml-2 text-gray-500">Loading categories...</span>
+                      </div>
+                    ) : (
+                      categories.map((cat) => (
+                        <label
+                          key={cat.id}
+                          className={`relative flex items-center p-3 rounded-xl border-2 cursor-pointer transition-all duration-200 ${
+                            formData.category === cat.name
+                              ? 'border-blue-500 bg-blue-50'
+                              : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="category"
+                            value={cat.name}
+                            checked={formData.category === cat.name}
+                            onChange={handleChange}
+                            className="sr-only"
+                          />
+                          <span className="text-2xl mr-2">{cat.icon || '📝'}</span>
+                          <span className="text-sm font-medium text-gray-900">{cat.name}</span>
+                          {formData.category === cat.name && (
+                            <CheckCircle className="absolute top-2 right-2 w-4 h-4 text-blue-600" />
+                          )}
+                        </label>
+                      ))
+                    )}
                   </div>
                   {errors.category && (
                     <p className="mt-2 text-sm text-red-600 flex items-center">
@@ -450,32 +464,14 @@ const CreateIssue: React.FC = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Location *
                   </label>
-                  <div className="flex gap-3">
-                    <div className="flex-1">
-                      <input
-                        name="address"
-                        type="text"
-                        value={formData.address}
-                        onChange={handleChange}
-                        className={`w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 ${
-                          errors.address ? 'border-red-300 bg-red-50' : 'border-gray-300 hover:border-gray-400'
-                        }`}
-                        placeholder="Enter the address or location"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={getCurrentLocationHandler}
-                      disabled={isGettingLocation}
-                      className="px-4 py-3 bg-green-600 text-white rounded-xl hover:bg-green-700 transition-colors duration-200 flex items-center disabled:opacity-50"
-                    >
-                      {isGettingLocation ? (
-                        <Loader className="w-5 h-5 animate-spin" />
-                      ) : (
-                        <Navigation className="w-5 h-5" />
-                      )}
-                    </button>
-                  </div>
+                  
+                  <LocationSearch
+                    onLocationSelect={handleLocationSelect}
+                    onGetCurrentLocation={getCurrentLocationHandler}
+                    isGettingLocation={isGettingLocation}
+                    initialAddress={formData.address}
+                  />
+                  
                   {formData.latitude && formData.longitude && (
                     <p className="mt-2 text-sm text-green-600 flex items-center">
                       <CheckCircle className="w-4 h-4 mr-1" />
@@ -584,7 +580,7 @@ const CreateIssue: React.FC = () => {
                     <div>
                       <span className="text-sm font-medium text-gray-600">Category:</span>
                       <p className="text-gray-900 capitalize">
-                        {ISSUE_CATEGORIES.find(cat => cat.value === formData.category)?.label}
+                        {categories.find(cat => cat.name === formData.category)?.name || formData.category}
                       </p>
                     </div>
                     <div>

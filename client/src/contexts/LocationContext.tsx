@@ -1,9 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import LocationService from '../services/locationService';
 
 interface Location {
   latitude: number;
   longitude: number;
   accuracy?: number;
+  address?: string;
 }
 
 interface LocationContextType {
@@ -13,6 +15,13 @@ interface LocationContextType {
   requestLocation: () => void;
   setLocation: (location: Location) => void;
   getCurrentLocation: () => Promise<Location | null>;
+  getAddressFromCoords: (lat: number, lng: number) => Promise<string>;
+  searchPlaces: (query: string) => Promise<Array<{
+    address: string;
+    latitude: number;
+    longitude: number;
+    type?: string;
+  }>>;
 }
 
 const LocationContext = createContext<LocationContextType | undefined>(undefined);
@@ -21,8 +30,9 @@ export const LocationProvider: React.FC<{ children: ReactNode }> = ({ children }
   const [location, setLocationState] = useState<Location | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const locationService = LocationService.getInstance();
 
-  const requestLocation = () => {
+  const requestLocation = async () => {
     if (!navigator.geolocation) {
       setError('Geolocation is not supported by this browser.');
       return;
@@ -31,62 +41,63 @@ export const LocationProvider: React.FC<{ children: ReactNode }> = ({ children }
     setIsLoading(true);
     setError(null);
 
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setLocationState({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-          accuracy: position.coords.accuracy
-        });
-        setIsLoading(false);
-      },
-      (err) => {
-        setError('Unable to retrieve your location.');
-        setIsLoading(false);
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 5000,
-        maximumAge: 0
-      }
-    );
+    try {
+      const coords = await locationService.getCurrentLocation();
+      const address = await locationService.getFormattedAddress(coords.latitude, coords.longitude);
+      
+      setLocationState({
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+        address
+      });
+    } catch (err: any) {
+      setError(err.message || 'Unable to retrieve your location.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const setLocation = (newLocation: Location) => {
     setLocationState(newLocation);
   };
 
-  const getCurrentLocation = (): Promise<Location | null> => {
-    return new Promise((resolve, reject) => {
-      if (!navigator.geolocation) {
-        reject(new Error('Geolocation is not supported by this browser.'));
-        return;
-      }
+  const getCurrentLocation = async (): Promise<Location | null> => {
+    try {
+      const coords = await locationService.getCurrentLocation();
+      const address = await locationService.getFormattedAddress(coords.latitude, coords.longitude);
+      
+      const newLocation = {
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+        address
+      };
+      
+      setLocationState(newLocation);
+      return newLocation;
+    } catch (err: any) {
+      throw new Error(err.message || 'Unable to retrieve your location.');
+    }
+  };
 
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const newLocation = {
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-            accuracy: position.coords.accuracy
-          };
-          setLocationState(newLocation);
-          resolve(newLocation);
-        },
-        (err) => {
-          reject(new Error('Unable to retrieve your location.'));
-        },
-        {
-          enableHighAccuracy: true,
-          timeout: 10000,
-          maximumAge: 0
-        }
-      );
-    });
+  const getAddressFromCoords = async (lat: number, lng: number): Promise<string> => {
+    try {
+      return await locationService.getFormattedAddress(lat, lng);
+    } catch (error) {
+      return `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+    }
+  };
+
+  const searchPlaces = async (query: string) => {
+    try {
+      return await locationService.searchPlaces(query);
+    } catch (error) {
+      return [];
+    }
   };
 
   useEffect(() => {
-    requestLocation();
+    // Auto-request location on mount (optional)
+    // requestLocation();
   }, []);
 
   const value: LocationContextType = {
@@ -95,7 +106,9 @@ export const LocationProvider: React.FC<{ children: ReactNode }> = ({ children }
     error,
     requestLocation,
     setLocation,
-    getCurrentLocation
+    getCurrentLocation,
+    getAddressFromCoords,
+    searchPlaces
   };
 
   return <LocationContext.Provider value={value}>{children}</LocationContext.Provider>;

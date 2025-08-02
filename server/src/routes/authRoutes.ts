@@ -63,7 +63,7 @@ router.post('/register', async (req: Request, res: Response) => {
     const hashedPassword = await bcrypt.hash(password, 12);
 
     // Create user
-    const [userId] = await db('users').insert({
+    const insertResult = await db('users').insert({
       email,
       username,
       password: hashedPassword,
@@ -76,11 +76,18 @@ router.post('/register', async (req: Request, res: Response) => {
       updated_at: new Date()
     });
 
-    // Get created user
+    // For SQLite, get the user by email since insert doesn't return ID reliably
     const user = await db('users')
       .select('id', 'email', 'username', 'full_name', 'phone', 'is_verified', 'role', 'created_at', 'updated_at', 'is_active')
-      .where('id', userId)
+      .where('email', email)
       .first();
+
+    if (!user) {
+      return res.status(500).json({
+        status: 'error',
+        message: 'Failed to create user'
+      });
+    }
 
     // Generate JWT token
     const jwtSecret = process.env.JWT_SECRET || 'fallback-secret';
@@ -94,7 +101,11 @@ router.post('/register', async (req: Request, res: Response) => {
     return res.status(201).json({
       status: 'success',
       message: 'User registered successfully',
-      data: { user, token }
+      data: { 
+        user, 
+        access_token: token,
+        refresh_token: token // For now, use same token as refresh token
+      }
     });
   } catch (error) {
     console.error('Registration error:', error);
@@ -168,13 +179,84 @@ router.post('/login', async (req: Request, res: Response) => {
     return res.json({
       status: 'success',
       message: 'Login successful',
-      data: { user: userWithoutPassword, token }
+      data: { 
+        user: userWithoutPassword, 
+        access_token: token,
+        refresh_token: token // For now, use same token as refresh token
+      }
     });
   } catch (error) {
     console.error('Login error:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Login failed'
+    });
+  }
+});
+
+/**
+ * POST /api/auth/refresh
+ * Refresh JWT token
+ */
+router.post('/refresh', async (req: Request, res: Response) => {
+  try {
+    const { refresh_token } = req.body;
+
+    if (!refresh_token) {
+      return res.status(401).json({
+        status: 'error',
+        message: 'Refresh token required'
+      });
+    }
+
+    // For now, just verify the refresh token and return new tokens
+    const jwtSecret = process.env.JWT_SECRET || 'fallback-secret';
+    const jwtExpiry = process.env.JWT_EXPIRY || '7d';
+    
+    try {
+      const decoded = jwt.verify(refresh_token, jwtSecret) as any;
+      const db = DatabaseService.getInstance();
+
+      // Verify user still exists and is active
+      const user = await db('users')
+        .where('id', decoded.userId)
+        .where('is_active', true)
+        .first();
+
+      if (!user) {
+        return res.status(401).json({
+          status: 'error',
+          message: 'Invalid refresh token'
+        });
+      }
+
+      // Generate new tokens
+      const newAccessToken = jwt.sign(
+        { userId: user.id, email: user.email, role: user.role },
+        jwtSecret,
+        { expiresIn: jwtExpiry } as jwt.SignOptions
+      );
+
+      return res.json({
+        status: 'success',
+        data: {
+          access_token: newAccessToken,
+          refresh_token: refresh_token // Keep the same refresh token for now
+        }
+      });
+
+    } catch (jwtError) {
+      return res.status(401).json({
+        status: 'error',
+        message: 'Invalid refresh token'
+      });
+    }
+
+  } catch (error) {
+    console.error('Token refresh error:', error);
+    return res.status(500).json({
+      status: 'error',
+      message: 'Token refresh failed'
     });
   }
 });

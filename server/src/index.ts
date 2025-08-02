@@ -13,6 +13,9 @@ import config from './config';
 import authRoutes from './routes/authRoutes';
 import issueRoutes from './routes/issueRoutes';
 import adminRoutes from './routes/adminRoutes';
+import userRoutes from './routes/userRoutes';
+import commentRoutes from './routes/commentRoutes';
+import voteRoutes from './routes/voteRoutes';
 
 /**
  * Main application class
@@ -95,6 +98,9 @@ class App {
     this.app.use('/api/auth', authRoutes);
     this.app.use('/api/issues', issueRoutes);
     this.app.use('/api/admin', adminRoutes);
+    this.app.use('/api/users', userRoutes);
+    this.app.use('/api/comments', commentRoutes);
+    this.app.use('/api/votes', voteRoutes);
 
     // 404 handler for API routes
     this.app.use('/api/*', (req, res) => {

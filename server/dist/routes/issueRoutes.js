@@ -9,10 +9,30 @@ const databaseService_1 = require("../services/databaseService");
 const socketService_1 = require("../services/socketService");
 const joi_1 = __importDefault(require("joi"));
 const router = (0, express_1.Router)();
+router.get('/categories', async (req, res) => {
+    try {
+        const db = databaseService_1.DatabaseService.getInstance();
+        const categories = await db('categories')
+            .select('id', 'name', 'description', 'color', 'icon')
+            .where('is_active', true)
+            .orderBy('name');
+        return res.json({
+            status: 'success',
+            data: categories
+        });
+    }
+    catch (error) {
+        console.error('Categories fetch error:', error);
+        return res.status(500).json({
+            status: 'error',
+            message: 'Failed to fetch categories'
+        });
+    }
+});
 const createIssueSchema = joi_1.default.object({
     title: joi_1.default.string().min(5).max(200).required(),
     description: joi_1.default.string().min(10).max(2000).required(),
-    category: joi_1.default.string().valid('infrastructure', 'environment', 'safety', 'transportation', 'utilities', 'other').required(),
+    category: joi_1.default.string().required(),
     latitude: joi_1.default.number().min(-90).max(90).required(),
     longitude: joi_1.default.number().min(-180).max(180).required(),
     address: joi_1.default.string().min(5).max(500).required(),
@@ -160,20 +180,22 @@ router.post('/', auth_1.authenticateOptionalToken, async (req, res) => {
         }
         const issueData = value;
         const db = databaseService_1.DatabaseService.getInstance();
-        const categoryMap = {
-            'roads': 1,
-            'lighting': 2,
-            'water_supply': 3,
-            'cleanliness': 4,
-            'public_safety': 5,
-            'obstructions': 6
-        };
-        const categoryId = categoryMap[issueData.category] || 1;
+        const category = await db('categories')
+            .select('id')
+            .where('name', issueData.category)
+            .where('is_active', true)
+            .first();
+        if (!category) {
+            return res.status(400).json({
+                status: 'error',
+                message: 'Invalid category specified'
+            });
+        }
         const [issue] = await db('issues')
             .insert({
             title: issueData.title,
             description: issueData.description,
-            category_id: categoryId,
+            category_id: category.id,
             latitude: issueData.latitude,
             longitude: issueData.longitude,
             address: issueData.address,

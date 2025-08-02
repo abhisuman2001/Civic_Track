@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const databaseService_1 = require("../services/databaseService");
+const socketService_1 = require("../services/socketService");
 const auth_1 = require("../middleware/auth");
 const router = (0, express_1.Router)();
 router.use(auth_1.authenticateToken);
@@ -179,6 +180,13 @@ router.put('/issues/:id/status', async (req, res) => {
             .leftJoin('categories', 'issues.category_id', 'categories.id')
             .where('issues.id', id)
             .first();
+        try {
+            const socketService = socketService_1.SocketService.getInstance();
+            socketService.emitIssueUpdate(updatedIssue);
+        }
+        catch (socketError) {
+            console.error('Socket emission error:', socketError);
+        }
         return res.json({
             status: 'success',
             message: 'Issue status updated successfully',

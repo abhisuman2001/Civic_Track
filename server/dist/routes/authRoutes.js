@@ -50,7 +50,7 @@ router.post('/register', async (req, res) => {
             });
         }
         const hashedPassword = await bcryptjs_1.default.hash(password, 12);
-        const [userId] = await db('users').insert({
+        const insertResult = await db('users').insert({
             email,
             username,
             password: hashedPassword,
@@ -61,18 +61,28 @@ router.post('/register', async (req, res) => {
             is_active: true,
             created_at: new Date(),
             updated_at: new Date()
-        }).returning('id');
+        });
         const user = await db('users')
             .select('id', 'email', 'username', 'full_name', 'phone', 'is_verified', 'role', 'created_at', 'updated_at', 'is_active')
-            .where('id', userId)
+            .where('email', email)
             .first();
+        if (!user) {
+            return res.status(500).json({
+                status: 'error',
+                message: 'Failed to create user'
+            });
+        }
         const jwtSecret = process.env.JWT_SECRET || 'fallback-secret';
         const jwtExpiry = process.env.JWT_EXPIRY || '7d';
         const token = jsonwebtoken_1.default.sign({ userId: user.id, email: user.email, role: user.role }, jwtSecret, { expiresIn: jwtExpiry });
         return res.status(201).json({
             status: 'success',
             message: 'User registered successfully',
-            data: { user, token }
+            data: {
+                user,
+                access_token: token,
+                refresh_token: token
+            }
         });
     }
     catch (error) {
@@ -125,7 +135,11 @@ router.post('/login', async (req, res) => {
         return res.json({
             status: 'success',
             message: 'Login successful',
-            data: { user: userWithoutPassword, token }
+            data: {
+                user: userWithoutPassword,
+                access_token: token,
+                refresh_token: token
+            }
         });
     }
     catch (error) {
@@ -133,6 +147,54 @@ router.post('/login', async (req, res) => {
         return res.status(500).json({
             status: 'error',
             message: 'Login failed'
+        });
+    }
+});
+router.post('/refresh', async (req, res) => {
+    try {
+        const { refresh_token } = req.body;
+        if (!refresh_token) {
+            return res.status(401).json({
+                status: 'error',
+                message: 'Refresh token required'
+            });
+        }
+        const jwtSecret = process.env.JWT_SECRET || 'fallback-secret';
+        const jwtExpiry = process.env.JWT_EXPIRY || '7d';
+        try {
+            const decoded = jsonwebtoken_1.default.verify(refresh_token, jwtSecret);
+            const db = databaseService_1.DatabaseService.getInstance();
+            const user = await db('users')
+                .where('id', decoded.userId)
+                .where('is_active', true)
+                .first();
+            if (!user) {
+                return res.status(401).json({
+                    status: 'error',
+                    message: 'Invalid refresh token'
+                });
+            }
+            const newAccessToken = jsonwebtoken_1.default.sign({ userId: user.id, email: user.email, role: user.role }, jwtSecret, { expiresIn: jwtExpiry });
+            return res.json({
+                status: 'success',
+                data: {
+                    access_token: newAccessToken,
+                    refresh_token: refresh_token
+                }
+            });
+        }
+        catch (jwtError) {
+            return res.status(401).json({
+                status: 'error',
+                message: 'Invalid refresh token'
+            });
+        }
+    }
+    catch (error) {
+        console.error('Token refresh error:', error);
+        return res.status(500).json({
+            status: 'error',
+            message: 'Token refresh failed'
         });
     }
 });

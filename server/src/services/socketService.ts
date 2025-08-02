@@ -119,6 +119,14 @@ export class SocketService {
   }
 
   /**
+   * Emit vote update to all connected clients
+   */
+  public emitVoteUpdate(voteData: any): void {
+    this.io.emit('vote:updated', voteData);
+    console.log(`📢 Emitted vote update for issue: ${voteData.issue_id}`);
+  }
+
+  /**
    * Emit notification to specific user
    */
   public emitNotificationToUser(userId: string, notification: Notification): void {

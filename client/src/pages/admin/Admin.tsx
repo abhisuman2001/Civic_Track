@@ -49,8 +49,8 @@ const Admin: React.FC = () => {
   const loadAdminData = useCallback(async () => {
     try {
       setIsLoading(true);
-      const token = localStorage.getItem('token');
-      const baseUrl = process.env.REACT_APP_SERVER_URL || 'http://localhost:5000';
+      const token = localStorage.getItem('access_token');
+      const baseUrl = process.env.REACT_APP_API_URL || 'http://localhost:3001/api';
       
       if (!token) {
         toast.error('Authentication required');
@@ -58,7 +58,7 @@ const Admin: React.FC = () => {
       }
 
       // Fetch dashboard stats
-      const statsResponse = await fetch(`${baseUrl}/api/admin/dashboard`, {
+      const statsResponse = await fetch(`${baseUrl}/admin/dashboard`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
@@ -67,33 +67,30 @@ const Admin: React.FC = () => {
 
       if (statsResponse.ok) {
         const statsData = await statsResponse.json();
-        setStats(statsData.data);
-      }
-
-      // Fetch issues
-      const issuesResponse = await fetch(`${baseUrl}/api/admin/issues`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      });
-
-      if (issuesResponse.ok) {
-        const issuesData = await issuesResponse.json();
-        // Transform the data to match our interface
-        const transformedIssues = issuesData.data.map((issue: any) => ({
+        setStats({
+          totalIssues: statsData.data.stats.totalIssues,
+          openIssues: statsData.data.stats.pendingIssues,
+          resolvedIssues: statsData.data.stats.resolvedIssues,
+          totalUsers: statsData.data.stats.totalUsers,
+          activeUsers: statsData.data.stats.totalUsers, // For now
+          responseTime: '< 24h' // Mock for now
+        });
+        
+        // Transform recent issues to match our interface
+        const transformedIssues = statsData.data.recentIssues.map((issue: any) => ({
           id: issue.id,
           title: issue.title,
-          category: issue.category,
+          category: issue.category_name || 'Uncategorized',
           priority: issue.priority,
           status: issue.status,
-          author: issue.reporter_username || 'Anonymous',
+          author: issue.reporter_name || 'Anonymous',
           created_at: issue.created_at,
-          assigned_to: issue.assigned_username
+          assigned_to: null // Not implemented yet
         }));
         setIssues(transformedIssues);
       } else {
-        toast.error('Failed to load issues');
+        const errorData = await statsResponse.json();
+        toast.error(errorData.message || 'Failed to load dashboard data');
       }
     } catch (error) {
       console.error('Failed to load admin data:', error);
@@ -110,43 +107,65 @@ const Admin: React.FC = () => {
   // Socket.IO setup for real-time updates
   useEffect(() => {
     const socketService = SocketService.getInstance();
-    const token = localStorage.getItem('token');
+    const token = localStorage.getItem('access_token');
     
     // Connect socket if user is authenticated
     if (user && token) {
       socketService.connect(token);
       
       // Listen for new issues
-      const handleNewIssue = (data: any) => {
-        console.log('📨 New issue received:', data);
-        toast.success(`New issue reported: ${data.data.title}`);
+      const handleNewIssue = (newIssue: any) => {
+        console.log('📨 New issue received:', newIssue);
         
-        // Add new issue to the list
-        setIssues(prevIssues => [data.data, ...prevIssues]);
+        // Transform the issue to match our interface
+        const transformedIssue: AdminIssue = {
+          id: newIssue.id,
+          title: newIssue.title,
+          category: newIssue.category_name || 'Uncategorized',
+          priority: newIssue.priority,
+          status: newIssue.status,
+          author: newIssue.reporter_username || 'Anonymous',
+          created_at: newIssue.created_at,
+          assigned_to: undefined
+        };
+        
+        // Add to top of issues list
+        setIssues(prevIssues => [transformedIssue, ...prevIssues]);
         
         // Update stats
-        setStats(prevStats => prevStats ? {
+        setStats(prevStats => prevStats ? ({
           ...prevStats,
           totalIssues: prevStats.totalIssues + 1,
           openIssues: prevStats.openIssues + 1
-        } : null);
+        }) : null);
+        
+        toast.success(`New issue reported: ${newIssue.title}`);
       };
 
-      const handleIssueUpdate = (data: any) => {
-        console.log('📨 Issue update received:', data);
+      const handleIssueUpdate = (updatedIssue: any) => {
+        console.log('📨 Issue update received:', updatedIssue);
         
-        if (data.type === 'new_issue') {
-          handleNewIssue(data);
-        } else if (data.type === 'status_update') {
-          setIssues(prevIssues => 
-            prevIssues.map(issue => 
-              issue.id === data.data.id 
-                ? { ...issue, ...data.data }
-                : issue
-            )
-          );
-          toast.success(`Issue ${data.data.id} status updated`);
-        }
+        // Transform the issue to match our interface
+        const transformedIssue: AdminIssue = {
+          id: updatedIssue.id,
+          title: updatedIssue.title,
+          category: updatedIssue.category_name || 'Uncategorized',
+          priority: updatedIssue.priority,
+          status: updatedIssue.status,
+          author: updatedIssue.reporter_username || 'Anonymous',
+          created_at: updatedIssue.created_at,
+          assigned_to: undefined
+        };
+        
+        setIssues(prevIssues => 
+          prevIssues.map(issue => 
+            issue.id === updatedIssue.id 
+              ? transformedIssue
+              : issue
+          )
+        );
+        
+        toast.success(`Issue ${updatedIssue.id} updated`);
       };
       
       socketService.onAdminIssueUpdate(handleIssueUpdate);
@@ -162,9 +181,34 @@ const Admin: React.FC = () => {
 
   const handleStatusUpdate = async (issueId: number, newStatus: string) => {
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 500));
+      const token = localStorage.getItem('access_token');
+      const baseUrl = process.env.REACT_APP_API_URL || 'http://localhost:3001/api';
       
+      if (!token) {
+        toast.error('Authentication required');
+        return;
+      }
+
+      const response = await fetch(`${baseUrl}/admin/issues/${issueId}/status`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          status: newStatus,
+          admin_notes: `Status updated to ${newStatus}`
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to update status');
+      }
+
+      await response.json(); // Consume response
+      
+      // Update local state (real-time update will also come via socket)
       setIssues(prevIssues => 
         prevIssues.map(issue => 
           issue.id === issueId 
@@ -175,6 +219,7 @@ const Admin: React.FC = () => {
       
       toast.success('Issue status updated successfully');
     } catch (error) {
+      console.error('Status update error:', error);
       toast.error('Failed to update issue status');
     }
   };

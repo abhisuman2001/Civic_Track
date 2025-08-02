@@ -63,38 +63,38 @@ class SocketService {
   // Event listener methods
   public onIssueCreated(callback: (data: any) => void): void {
     if (this.socket) {
-      this.socket.on('issue_created', callback);
+      this.socket.on('issue:new', callback);
     }
   }
 
   public onAdminIssueUpdate(callback: (data: any) => void): void {
     if (this.socket) {
-      this.socket.on('admin_issue_update', callback);
+      this.socket.on('issue:updated', callback);
     }
   }
 
   public onIssueStatusUpdated(callback: (data: any) => void): void {
     if (this.socket) {
-      this.socket.on('issue_status_updated', callback);
+      this.socket.on('issue:resolved', callback);
     }
   }
 
   // Remove event listeners
   public offIssueCreated(callback?: (data: any) => void): void {
     if (this.socket) {
-      this.socket.off('issue_created', callback);
+      this.socket.off('issue:new', callback);
     }
   }
 
   public offAdminIssueUpdate(callback?: (data: any) => void): void {
     if (this.socket) {
-      this.socket.off('admin_issue_update', callback);
+      this.socket.off('issue:updated', callback);
     }
   }
 
   public offIssueStatusUpdated(callback?: (data: any) => void): void {
     if (this.socket) {
-      this.socket.off('issue_status_updated', callback);
+      this.socket.off('issue:resolved', callback);
     }
   }
 
