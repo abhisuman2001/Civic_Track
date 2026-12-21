@@ -52,7 +52,7 @@ export const useCategories = () => {
       }
     };
 
-    fetchCategories();
+    void fetchCategories();
   }, []);
 
   return { categories, isLoading, error };
