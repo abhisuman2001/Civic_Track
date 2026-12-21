@@ -160,7 +160,13 @@ export class SocketService {
    * Close socket server
    */
   public close(): void {
-    this.io.close();
-    console.log('✅ Socket.IO server closed');
+    this.io
+      .close()
+      .then(() => {
+        console.log('✅ Socket.IO server closed');
+      })
+      .catch((error: unknown) => {
+        console.error('❌ Failed to close Socket.IO server:', error);
+      });
   }
 }
