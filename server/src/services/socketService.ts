@@ -62,7 +62,7 @@ export class SocketService {
 
       // Join room based on user role or location
       socket.on('join:room', (roomId: string) => {
-        socket.join(roomId);
+        void socket.join(roomId);
         console.log(`📍 User ${socket.id} joined room: ${roomId}`);
       });
 
