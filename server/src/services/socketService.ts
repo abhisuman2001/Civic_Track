@@ -68,7 +68,7 @@ export class SocketService {
 
       // Leave room
       socket.on('leave:room', (roomId: string) => {
-        socket.leave(roomId);
+        void socket.leave(roomId);
         console.log(`📤 User ${socket.id} left room: ${roomId}`);
       });
 
