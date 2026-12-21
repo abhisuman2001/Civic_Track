@@ -490,11 +490,12 @@ const CreateIssue: React.FC = () => {
 
                 {/* Images */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="images" className="block text-sm font-medium text-gray-700 mb-2">
                     Add Photos (Optional)
                   </label>
                   <div className="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center hover:border-gray-400 transition-colors duration-200">
                     <input
+                      id="images"
                       ref={fileInputRef}
                       type="file"
                       accept="image/*"
