@@ -461,16 +461,18 @@ const CreateIssue: React.FC = () => {
               <div className="space-y-6">
                 {/* Location */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <span id="location-field-label" className="block text-sm font-medium text-gray-700 mb-2">
                     Location *
-                  </label>
+                  </span>
                   
-                  <LocationSearch
-                    onLocationSelect={handleLocationSelect}
-                    onGetCurrentLocation={getCurrentLocationHandler}
-                    isGettingLocation={isGettingLocation}
-                    initialAddress={formData.address}
-                  />
+                  <div role="group" aria-labelledby="location-field-label">
+                    <LocationSearch
+                      onLocationSelect={handleLocationSelect}
+                      onGetCurrentLocation={getCurrentLocationHandler}
+                      isGettingLocation={isGettingLocation}
+                      initialAddress={formData.address}
+                    />
+                  </div>
                   
                   {formData.latitude && formData.longitude && (
                     <p className="mt-2 text-sm text-green-600 flex items-center">
