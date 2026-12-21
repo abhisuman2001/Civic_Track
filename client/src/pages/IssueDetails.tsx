@@ -131,7 +131,7 @@ const IssueDetails: React.FC = () => {
       }
     };
 
-    loadIssueData();
+    void loadIssueData();
   }, [id]);
 
   const handleVote = async (type: 'up' | 'down') => {
