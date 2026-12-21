@@ -174,7 +174,7 @@ class App {
       process.on('SIGINT', this.gracefulShutdown.bind(this));
       process.on('uncaughtException', (error) => {
         console.error('Uncaught Exception:', error);
-        this.gracefulShutdown();
+        void this.gracefulShutdown();
       });
       process.on('unhandledRejection', (reason, promise) => {
         console.error('Unhandled Rejection at:', promise, 'reason:', reason);
