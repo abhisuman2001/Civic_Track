@@ -503,7 +503,7 @@ io.on('connection', (socket) => {
   console.log(`👤 User connected: ${socket.id}`);
 
   socket.on('join:room', (roomId) => {
-    socket.join(roomId);
+    void socket.join(roomId);
     console.log(`📍 User ${socket.id} joined room: ${roomId}`);
   });
 
