@@ -178,7 +178,7 @@ class App {
       });
       process.on('unhandledRejection', (reason, promise) => {
         console.error('Unhandled Rejection at:', promise, 'reason:', reason);
-        this.gracefulShutdown();
+        void this.gracefulShutdown();
       });
 
     } catch (error) {
