@@ -38,4 +38,4 @@ async function listTables() {
   }
 }
 
-listTables();
+void listTables();
