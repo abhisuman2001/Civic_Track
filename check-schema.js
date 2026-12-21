@@ -52,4 +52,7 @@ async function checkSchema() {
   }
 }
 
-checkSchema();
+checkSchema().catch((error) => {
+  console.error('Error:', error);
+  process.exitCode = 1;
+});
