@@ -21,15 +21,11 @@ export class DatabaseService {
       },
       useNullAsDefault: true,
       migrations: {
-        directory: isDevelopment 
-          ? path.join(__dirname, '../database/migrations')
-          : path.join(__dirname, '../database/migrations'),
+        directory: path.join(__dirname, '../database/migrations'),
         extension: isDevelopment ? 'ts' : 'js'
       },
       seeds: {
-        directory: isDevelopment 
-          ? path.join(__dirname, '../database/seeds')
-          : path.join(__dirname, '../database/seeds'),
+        directory: path.join(__dirname, '../database/seeds'),
         extension: isDevelopment ? 'ts' : 'js'
       },
       pool: {
